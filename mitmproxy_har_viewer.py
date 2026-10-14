@@ -88,7 +88,7 @@ class LiveConnection(tornado.websocket.WebSocketHandler):
     def open(self, *args: str, **kwargs: str) -> None:
         self.queue = asyncio.Queue()  # ponytail: unbounded queue, same trade-off as mitmweb
         self.task = asyncio.create_task(self._send_task())
-        self.addon.register(self)
+        self.addon.clients.add(self)
         self.send(
             {
                 "type": "hello",
@@ -107,7 +107,7 @@ class LiveConnection(tornado.websocket.WebSocketHandler):
         )
 
     def on_close(self) -> None:
-        self.addon.unregister(self)
+        self.addon.clients.discard(self)
         if hasattr(self, "task"):
             self.task.cancel()
 
@@ -250,12 +250,6 @@ class HarViewerAddon:
                 pend.timer.cancel()
         self.pending.clear()
 
-    def register(self, client: LiveConnection) -> None:
-        self.clients.add(client)
-
-    def unregister(self, client: LiveConnection) -> None:
-        self.clients.discard(client)
-
     def _broadcast(self, obj: dict[str, Any]) -> None:
         if not self.clients:
             return
@@ -263,12 +257,8 @@ class HarViewerAddon:
             client.send(obj)
 
     def _ensure_id(self, flow: http.HTTPFlow) -> int:
-        existing = self.entry_ids.get(flow.id)
-        if existing is not None:
-            return existing
-        eid = self.next_id
-        self.entry_ids[flow.id] = eid
-        self.next_id += 1
+        eid = self.entry_ids.setdefault(flow.id, self.next_id)
+        self.next_id += eid == self.next_id
         return eid
 
     def _entry_json(self, flow: http.HTTPFlow) -> dict[str, Any]:
@@ -285,7 +275,7 @@ class HarViewerAddon:
             entry["response"]["_pending"] = True
         return entry
 
-    def _evict_entry(self, eid: int) -> None:
+    def _evict_entry(self, eid: int, notify_replay: bool = True) -> http.HTTPFlow | None:
         self.entries.pop(eid, None)
         flow = self.flows.pop(eid, None)
         if flow is not None:
@@ -295,7 +285,7 @@ class HarViewerAddon:
         if pend is not None:
             if pend.timer is not None:
                 pend.timer.cancel()
-            if pend.client in self.clients:
+            if notify_replay and pend.client in self.clients:
                 pend.client.send(
                     {
                         "type": "replay/error",
@@ -303,7 +293,7 @@ class HarViewerAddon:
                         "message": "Request was evicted before replay completed",
                     }
                 )
-
+        return flow
     def _store(self, eid: int, flow: http.HTTPFlow, entry: dict[str, Any]) -> None:
         self.entries[eid] = entry
         self.flows[eid] = flow
@@ -332,13 +322,8 @@ class HarViewerAddon:
     def _finish_flow(self, flow: http.HTTPFlow) -> None:
         if not isinstance(flow, http.HTTPFlow):
             return
-        is_new = flow.id not in self.entry_ids
-        eid = self._ensure_id(flow)
-        entry = self._entry_json(flow)
-        self._store(eid, flow, entry)
-        msg_type = "entries/add" if is_new else "entries/update"
-        self._broadcast({"type": msg_type, "entries": [{"id": eid, "entry": entry}]})
-
+        self.request(flow)
+        eid = self.entry_ids[flow.id]
         pend = self.pending.pop(eid, None)
         if pend is not None:
             if pend.timer is not None:
@@ -404,17 +389,8 @@ class HarViewerAddon:
     def _handle_replay(self, client: LiveConnection, data: dict[str, Any]) -> None:
         request_id = str(data.get("requestId", ""))
         raw_id = data.get("id")
-        if not isinstance(raw_id, int):
-            client.send(
-                {
-                    "type": "replay/error",
-                    "requestId": request_id,
-                    "message": "Unknown request",
-                }
-            )
-            return
-        flow = self.flows.get(raw_id)
-        if flow is None:
+        flow = self.flows.get(raw_id) if isinstance(raw_id, int) else None
+        if flow is None or not isinstance(raw_id, int):
             client.send(
                 {
                     "type": "replay/error",
@@ -479,14 +455,7 @@ class HarViewerAddon:
         raw_id = data.get("id")
         if not isinstance(raw_id, int):
             return
-        flow = self.flows.pop(raw_id, None)
-        self.entries.pop(raw_id, None)
-        if flow is not None:
-            self.entry_ids.pop(flow.id, None)
-            self.conn_times.pop(flow.id, None)
-        pend = self.pending.pop(raw_id, None)
-        if pend is not None and pend.timer is not None:
-            pend.timer.cancel()
+        flow = self._evict_entry(raw_id, notify_replay=False)
         if flow is not None:
             view = ctx.master.addons.get("view")
             if view is not None:
