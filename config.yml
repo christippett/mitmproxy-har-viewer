@@ -1,8 +1,5 @@
-# Sample mitmproxy config (~/.mitmproxy/config.yaml) with HAR Viewer pre-configured.
-# Replace /path/to/mitmproxy-har-viewer with the absolute path to this repo.
-
 scripts:
-  - /path/to/mitmproxy-har-viewer/mitmproxy_har_viewer.py
+  - mitmproxy_har_viewer.py
 
 # Optional HAR Viewer settings (defaults shown):
 harviewer_host: "127.0.0.1"

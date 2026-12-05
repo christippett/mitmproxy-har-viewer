@@ -8,15 +8,14 @@ import pathlib
 import time
 from typing import Any
 
-import mitmproxy.ctx as ctx
-from mitmproxy import http, version
-from mitmproxy.addons.savehar import SaveHar
-from mitmproxy.connection import Server
-from mitmproxy.websocket import WebSocketMessage
 import tornado.httpserver
 import tornado.ioloop
 import tornado.web
 import tornado.websocket
+from mitmproxy import ctx, http, version
+from mitmproxy.addons.savehar import SaveHar
+from mitmproxy.connection import Server
+from mitmproxy.websocket import WebSocketMessage
 
 mimetypes.add_type("text/javascript", ".js")
 
@@ -66,7 +65,9 @@ class IndexHandler(BaseRequestHandler):
 class LiveConfigHandler(BaseRequestHandler):
     def get(self) -> None:
         self.set_header("Content-Type", "text/javascript")
-        self.write('window.HAR_VIEWER_STREAM = {"url":"/live","label":"mitmproxy live"};\n')
+        self.write(
+            'window.HAR_VIEWER_STREAM = {"url":"/live","label":"mitmproxy live"};\n'
+        )
 
 
 class StaticAssetHandler(tornado.web.StaticFileHandler):
@@ -86,7 +87,9 @@ class LiveConnection(tornado.websocket.WebSocketHandler):
         self.addon = addon
 
     def open(self, *args: str, **kwargs: str) -> None:
-        self.queue = asyncio.Queue()  # ponytail: unbounded queue, same trade-off as mitmweb
+        self.queue = (
+            asyncio.Queue()
+        )  # ponytail: unbounded queue, same trade-off as mitmweb
         self.task = asyncio.create_task(self._send_task())
         self.addon.clients.add(self)
         self.send(
@@ -220,7 +223,7 @@ class HarViewerAddon:
                 (r"/live", LiveConnection, {"addon": self}),
                 (r"/(.*)", StaticAssetHandler, {"path": str(assets_dir)}),
             ],
-             websocket_max_message_size=100 * 1024 * 1024,
+            websocket_max_message_size=100 * 1024 * 1024,
         )
         host = ctx.options.harviewer_host
         port = ctx.options.harviewer_port
@@ -275,7 +278,9 @@ class HarViewerAddon:
             entry["response"]["_pending"] = True
         return entry
 
-    def _evict_entry(self, eid: int, notify_replay: bool = True) -> http.HTTPFlow | None:
+    def _evict_entry(
+        self, eid: int, notify_replay: bool = True
+    ) -> http.HTTPFlow | None:
         self.entries.pop(eid, None)
         flow = self.flows.pop(eid, None)
         if flow is not None:
@@ -294,6 +299,7 @@ class HarViewerAddon:
                     }
                 )
         return flow
+
     def _store(self, eid: int, flow: http.HTTPFlow, entry: dict[str, Any]) -> None:
         self.entries[eid] = entry
         self.flows[eid] = flow
