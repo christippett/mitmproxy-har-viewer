@@ -1,6 +1,6 @@
 # mitmproxy Live HAR Viewer Addon
 
-`mitmproxy_har_viewer.py` is a single-file [mitmproxy](https://mitmproxy.org/) addon that serves HAR Viewer locally and streams proxied HTTP and WebSocket traffic into it over a WebSocket as requests happen.
+`mitmproxy_har_viewer.py` is a single-file [mitmproxy](https://mitmproxy.org/) addon that serves [HAR Viewer](https://github.com/0xpanadol/har-viewer) locally and streams proxied HTTP and WebSocket traffic into it over a WebSocket as requests happen. This repository packages the standalone mitmproxy addon with upstream `har-viewer` included as a git submodule.
 
 ## Features
 
@@ -17,24 +17,36 @@
 
 ## Installation & Quick Start
 
-1. **Build the addon static assets** from the repository root:
+1. **Clone with submodules**:
 
    ```bash
-   npm install
-   npm run build:addon
+   git clone --recurse-submodules <repo-url>
+   cd mitmproxy-har-viewer
    ```
 
-   This builds the SPA with a root base path (`--base=/`) and copies the output to `addons/har_viewer_static/`.
-
-2. **Start mitmproxy with the addon**:
+   If you already cloned without `--recurse-submodules`, initialize the submodule:
 
    ```bash
-   mitmdump -s addons/mitmproxy_har_viewer.py
+   git submodule update --init
+   ```
+
+2. **Build the static assets**:
+
+   ```bash
+   node build-assets.mjs
+   ```
+
+   This installs dependencies in `har-viewer/` (if needed), builds the SPA with a root base path (`--base=/`), and copies `har-viewer/dist/` to `har_viewer_static/`.
+
+3. **Start mitmproxy with the addon**:
+
+   ```bash
+   mitmdump -s mitmproxy_har_viewer.py
    ```
 
    _(Works equally with `mitmdump`, `mitmproxy`, or `mitmweb`.)_
 
-3. **Open the viewer**:
+4. **Open the viewer**:
 
    Visit **[http://127.0.0.1:8090/](http://127.0.0.1:8090/)** in your browser and configure your client or browser to proxy traffic through mitmproxy (default `127.0.0.1:8080`).
 
@@ -44,32 +56,41 @@ To load HAR Viewer automatically whenever you start mitmproxy, add the script pa
 
 ```yaml
 scripts:
-  - /absolute/path/to/har-viewer/addons/mitmproxy_har_viewer.py
+  - /absolute/path/to/mitmproxy-har-viewer/mitmproxy_har_viewer.py
 ```
 
 ## Configuration Options
 
 Pass options on the command line via `--set key=value` or in `~/.mitmproxy/config.yaml`:
 
-| Option                  | Type  | Default       | Description                                                          |
-| ----------------------- | ----- | ------------- | -------------------------------------------------------------------- |
-| `harviewer_host`        | `str` | `"127.0.0.1"` | Bind address for the HAR Viewer HTTP/WebSocket server                |
-| `harviewer_port`        | `int` | `8090`        | Port for the HAR Viewer UI                                           |
-| `harviewer_assets`      | `str` | `""`          | Custom path to built SPA assets (empty = `addons/har_viewer_static`) |
-| `harviewer_max_entries` | `int` | `2000`        | Max live entries kept in memory (oldest evicted; `0` = unlimited)    |
+| Option                  | Type  | Default       | Description                                                   |
+| ----------------------- | ----- | ------------- | ------------------------------------------------------------- |
+| `harviewer_host`        | `str` | `"127.0.0.1"` | Bind address for the HAR Viewer HTTP/WebSocket server         |
+| `harviewer_port`        | `int` | `8090`        | Port for the HAR Viewer UI                                    |
+| `harviewer_assets`      | `str` | `""`          | Custom path to built SPA assets (empty = `har_viewer_static`) |
+| `harviewer_max_entries` | `int` | `2000`        | Max live entries kept in memory (oldest evicted; `0` = unlimited) |
 
 Example using a custom port and higher retention limit:
 
 ```bash
-mitmdump -s addons/mitmproxy_har_viewer.py \
+mitmdump -s mitmproxy_har_viewer.py \
   --set harviewer_port=9000 \
   --set harviewer_max_entries=5000
 ```
 
-## Frontend Development Against a Live Proxy
+## Updating Upstream HAR Viewer
 
-To work on the React frontend with Vite HMR while streaming from a running `mitmdump` instance, point `VITE_HAR_VIEWER_LIVE` at the addon's WebSocket endpoint:
+To pull the latest upstream `har-viewer` changes and rebuild `har_viewer_static/`:
 
 ```bash
-VITE_HAR_VIEWER_LIVE=ws://127.0.0.1:8090/live npm run dev
+git submodule update --remote har-viewer && node build-assets.mjs
+```
+
+## Frontend Development Against a Live Proxy
+
+To work on the React frontend with Vite HMR while streaming from a running `mitmdump` instance, run from `har-viewer/` and point `VITE_HAR_VIEWER_STREAM` at the addon's WebSocket endpoint:
+
+```bash
+cd har-viewer
+VITE_HAR_VIEWER_STREAM=ws://127.0.0.1:8090/live npm run dev
 ```

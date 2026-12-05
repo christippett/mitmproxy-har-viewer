@@ -51,7 +51,7 @@ class IndexHandler(BaseRequestHandler):
         if not index_path.is_file():
             self.set_status(500)
             self.set_header("Content-Type", "text/plain; charset=utf-8")
-            self.write("HAR Viewer assets missing. Run `npm run build:addon`.\n")
+            self.write("HAR Viewer assets missing. Run `node build-assets.mjs`.\n")
             return
         html = index_path.read_text(encoding="utf-8")
         tag = '<script src="/live-config.js"></script>'
@@ -66,7 +66,7 @@ class IndexHandler(BaseRequestHandler):
 class LiveConfigHandler(BaseRequestHandler):
     def get(self) -> None:
         self.set_header("Content-Type", "text/javascript")
-        self.write('window.HAR_VIEWER_LIVE = {"url":"/live"};\n')
+        self.write('window.HAR_VIEWER_STREAM = {"url":"/live","label":"mitmproxy live"};\n')
 
 
 class StaticAssetHandler(tornado.web.StaticFileHandler):
@@ -190,7 +190,7 @@ class HarViewerAddon:
             "harviewer_assets",
             str,
             "",
-            "Path to the built SPA; empty = bundled addons/har_viewer_static",
+            "Path to the built SPA; empty = bundled har_viewer_static",
         )
         loader.add_option(
             "harviewer_max_entries",
@@ -208,7 +208,7 @@ class HarViewerAddon:
         ).resolve()
         if not (assets_dir / "index.html").is_file():
             ctx.log.error(
-                f"HAR Viewer assets not found at {assets_dir / 'index.html'} — run `npm run build:addon`"
+                f"HAR Viewer assets not found at {assets_dir / 'index.html'} — run `node build-assets.mjs`"
             )
             return
 

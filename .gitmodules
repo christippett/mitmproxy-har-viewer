@@ -1,0 +1,3 @@
+[submodule "har-viewer"]
+	path = har-viewer
+	url = https://github.com/0xpanadol/har-viewer.git
