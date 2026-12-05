@@ -52,7 +52,7 @@
 
 ### Persistent Installation (`~/.mitmproxy/config.yaml`)
 
-To load HAR Viewer automatically whenever you start mitmproxy, add the script path to `~/.mitmproxy/config.yaml`:
+To load HAR Viewer automatically whenever you start mitmproxy, add the script path to `~/.mitmproxy/config.yaml` (see [`config.yml`](config.yml) for a full sample):
 
 ```yaml
 scripts:
