@@ -1,3 +1,8 @@
+# /// script
+# dependencies = ["mitmproxy"]
+# ///
+
+
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +50,7 @@ class IndexHandler(BaseRequestHandler):
     def initialize(self, assets_dir: pathlib.Path) -> None:
         self.assets_dir = assets_dir
 
-    def get(self) -> None:
+    def get(self, *args: Any, **kwargs: Any) -> None:
         index_path = self.assets_dir / "index.html"
         if not index_path.is_file():
             self.set_status(500)
@@ -63,7 +68,7 @@ class IndexHandler(BaseRequestHandler):
 
 
 class LiveConfigHandler(BaseRequestHandler):
-    def get(self) -> None:
+    def get(self, *args: Any, **kwargs: Any) -> None:
         self.set_header("Content-Type", "text/javascript")
         self.write(
             'window.HAR_VIEWER_STREAM = {"url":"/live","label":"mitmproxy live"};\n'
@@ -125,9 +130,9 @@ class LiveConnection(tornado.websocket.WebSocketHandler):
         except (asyncio.CancelledError, tornado.websocket.WebSocketClosedError):
             pass
 
-    def on_message(self, raw: str | bytes) -> None:
+    def on_message(self, message: str | bytes) -> None:
         try:
-            data = json.loads(raw)
+            data = json.loads(message)
         except Exception as exc:
             ctx.log.warn(f"harviewer: invalid WS JSON: {exc}")
             return
@@ -245,7 +250,7 @@ class HarViewerAddon:
         for client in list(self.clients):
             try:
                 client.close()
-            except Exception:
+            except tornado.websocket.WebSocketError:
                 pass
         self.clients.clear()
         for flow_id, pend in list(self.pending.items()):
